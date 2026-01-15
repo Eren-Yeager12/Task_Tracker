@@ -1,13 +1,12 @@
+import dotenv from "dotenv";
+dotenv.config(); 
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
 import pool from "./db.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import auth from "./middleware/auth.js";
 import authroutes from "./routes/auth.js"
-
-dotenv.config(); 
 
 const app = express();
 app.use(cors());
