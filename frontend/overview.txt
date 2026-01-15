@@ -1,0 +1,283 @@
+Perfect 🔥 Let’s start with **Day 1: Frontend setup + UI** for your **Task Tracker with Analytics Dashboard**.
+By the end of this step, you’ll have a clean React interface that can **add, list, and delete tasks locally** (no backend yet).
+
+---
+
+## 🧱 Step 1 – Initialize React Project
+
+In your terminal:
+
+```bash
+npx create-react-app frontend
+cd frontend
+npm install recharts axios
+```
+
+We’ll use:
+
+* **Recharts** → for charts (to be added later)
+* **Axios** → for API calls (used from Day 3)
+
+Then clean up the boilerplate:
+
+* Delete `App.test.js`, `logo.svg`, `reportWebVitals.js`, `setupTests.js`.
+* In `index.js`, keep only basic imports and `<App />`.
+
+---
+
+## 🗂️ Folder Structure (Frontend)
+
+```
+frontend/
+│
+├── src/
+│   ├── App.js
+│   ├── index.css
+│   ├── components/
+│   │   ├── TaskForm.jsx
+│   │   ├── TaskList.jsx
+│   │   └── Dashboard.jsx
+│   └── api/
+│       └── taskApi.js     (used later)
+└── public/
+    └── index.html
+```
+
+---
+
+## 🎨 Step 2 – index.css (Base Styling)
+
+Here’s a simple, clean CSS theme using Flexbox and subtle colors:
+
+```css
+/* index.css */
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background-color: #f4f6fa;
+  margin: 0;
+  padding: 0;
+}
+
+.container {
+  width: 90%;
+  max-width: 800px;
+  margin: 40px auto;
+  background: white;
+  padding: 30px;
+  border-radius: 12px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+}
+
+h1 {
+  text-align: center;
+  color: #333;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 14px;
+  background-color: #007bff;
+  color: white;
+  transition: background 0.2s;
+}
+
+button:hover {
+  background-color: #0056b3;
+}
+
+input[type="text"] {
+  width: 70%;
+  padding: 8px;
+  margin-right: 10px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+```
+
+---
+
+## 🧩 Step 3 – `App.js`
+
+Your root component will handle overall structure and state for now.
+
+```jsx
+// src/App.js
+import React, { useState } from 'react';
+import './index.css';
+import TaskForm from './components/TaskForm';
+import TaskList from './components/TaskList';
+import Dashboard from './components/Dashboard';
+
+function App() {
+  const [tasks, setTasks] = useState([]);
+
+  const addTask = (title) => {
+    if (!title.trim()) return;
+    const newTask = { id: Date.now(), title, completed: false };
+    setTasks([newTask, ...tasks]);
+  };
+
+  const toggleTask = (id) => {
+    setTasks(tasks.map(t => t.id === id ? { ...t, completed: !t.completed } : t));
+  };
+
+  const deleteTask = (id) => {
+    setTasks(tasks.filter(t => t.id !== id));
+  };
+
+  return (
+    <div className="container">
+      <h1>Task Tracker</h1>
+      <TaskForm addTask={addTask} />
+      <TaskList tasks={tasks} toggleTask={toggleTask} deleteTask={deleteTask} />
+      <Dashboard tasks={tasks} />
+    </div>
+  );
+}
+
+export default App;
+```
+
+---
+
+## 🧾 Step 4 – `TaskForm.jsx`
+
+This handles adding a new task.
+
+```jsx
+// src/components/TaskForm.jsx
+import React, { useState } from 'react';
+
+const TaskForm = ({ addTask }) => {
+  const [title, setTitle] = useState('');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    addTask(title);
+    setTitle('');
+  };
+
+  return (
+    <form onSubmit={handleSubmit} style={{ marginBottom: '20px', textAlign: 'center' }}>
+      <input
+        type="text"
+        placeholder="Enter a new task..."
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+      />
+      <button type="submit">Add</button>
+    </form>
+  );
+};
+
+export default TaskForm;
+```
+
+---
+
+## 📋 Step 5 – `TaskList.jsx`
+
+Displays all tasks and handles toggle/delete.
+
+```jsx
+// src/components/TaskList.jsx
+import React from 'react';
+
+const TaskList = ({ tasks, toggleTask, deleteTask }) => {
+  if (tasks.length === 0) {
+    return <p style={{ textAlign: 'center', color: '#777' }}>No tasks yet. Add one above.</p>;
+  }
+
+  return (
+    <ul style={{ listStyle: 'none', padding: 0 }}>
+      {tasks.map(task => (
+        <li key={task.id} style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          margin: '10px 0',
+          padding: '8px 12px',
+          border: '1px solid #ddd',
+          borderRadius: '8px',
+          background: task.completed ? '#e6ffe6' : '#fff'
+        }}>
+          <div>
+            <input
+              type="checkbox"
+              checked={task.completed}
+              onChange={() => toggleTask(task.id)}
+            />
+            <span style={{
+              marginLeft: '10px',
+              textDecoration: task.completed ? 'line-through' : 'none'
+            }}>
+              {task.title}
+            </span>
+          </div>
+          <button onClick={() => deleteTask(task.id)} style={{ backgroundColor: '#dc3545' }}>Delete</button>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+export default TaskList;
+```
+
+---
+
+## 📊 Step 6 – `Dashboard.jsx`
+
+For now, it just shows simple task stats; we’ll add **Recharts** in Day 4.
+
+```jsx
+// src/components/Dashboard.jsx
+import React from 'react';
+
+const Dashboard = ({ tasks }) => {
+  const completed = tasks.filter(t => t.completed).length;
+  const total = tasks.length;
+  const pending = total - completed;
+
+  return (
+    <div style={{
+      marginTop: '30px',
+      padding: '20px',
+      borderTop: '1px solid #ddd'
+    }}>
+      <h3>Task Overview</h3>
+      <p>Total Tasks: {total}</p>
+      <p>Completed: {completed}</p>
+      <p>Pending: {pending}</p>
+    </div>
+  );
+};
+
+export default Dashboard;
+```
+
+---
+
+## ✅ At the End of Day 1
+
+You’ll have a working UI that:
+
+* Lets you **add, complete, and delete** tasks.
+* Shows **basic stats** in the dashboard.
+* Is **responsive and styled with plain CSS**.
+
+---
+
+If you run:
+
+```bash
+npm start
+```
+
+you should see your Task Tracker UI live 🚀
+
+---
+
+Would you like me to guide you next through **Day 2 – Backend setup with Node.js, Express, and PostgreSQL (with full code and queries)**?

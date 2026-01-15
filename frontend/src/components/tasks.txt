@@ -1,0 +1,224 @@
+Good. This is the **right** next step.
+Right now your auth flow is amateur-level: you have a token, but your app behaves like it doesn’t know what to do with it.
+
+Let’s fix it properly.
+
+---
+
+# 1️⃣ What “auto-login” actually means
+
+Auto-login does **NOT** mean “trust whatever token is in localStorage”.
+
+It means:
+
+> If a token exists → verify it with backend → if valid, allow entry → else force login.
+
+Anything else is insecure and broken.
+
+---
+
+# 2️⃣ Backend: add `/api/auth/me`
+
+This route checks token and returns the user.
+
+### `routes/auth.js` (or wherever auth routes live)
+
+```js
+import express from "express";
+import auth from "../middleware/auth.js";
+import pool from "../db.js";
+
+const router = express.Router();
+
+router.get("/me", auth, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const result = await pool.query(
+      "SELECT id, username, email FROM users WHERE id = $1",
+      [userId]
+    );
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+export default router;
+```
+
+And mount it in `server.js`:
+
+```js
+app.use("/api/auth", authRoutes);
+```
+
+Now your backend has a **truth endpoint**:
+
+> “Is this token valid and who is this user?”
+
+---
+
+# 3️⃣ Frontend: build an AuthContext (this is mandatory)
+
+Right now every component guesses auth state.
+That’s why routing is broken.
+
+Create:
+
+### `context/AuthContext.jsx`
+
+```jsx
+import { createContext, useEffect, useState } from "react";
+import { API_URL } from "../config";
+
+export const AuthContext = createContext();
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+
+    fetch(`${API_URL}/auth/me`, {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    })
+      .then(res => {
+        if (!res.ok) throw new Error("Invalid token");
+        return res.json();
+      })
+      .then(data => {
+        setUser(data);
+      })
+      .catch(() => {
+        localStorage.removeItem("token");
+        setUser(null);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <AuthContext.Provider value={{ user, setUser, loading }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+```
+
+Wrap your app in `main.jsx` or `index.jsx`:
+
+```jsx
+<AuthProvider>
+  <App />
+</AuthProvider>
+```
+
+---
+
+# 4️⃣ Fix routing (this is where you are currently failing)
+
+Create a protected route.
+
+### `ProtectedRoute.jsx`
+
+```jsx
+import { useContext } from "react";
+import { Navigate } from "react-router-dom";
+import { AuthContext } from "../context/AuthContext";
+
+export default function ProtectedRoute({ children }) {
+  const { user, loading } = useContext(AuthContext);
+
+  if (loading) return <p>Loading...</p>;
+
+  if (!user) return <Navigate to="/login" />;
+
+  return children;
+}
+```
+
+---
+
+# 5️⃣ App routing
+
+```jsx
+<Routes>
+  <Route path="/login" element={<Login />} />
+  <Route path="/register" element={<Register />} />
+
+  <Route
+    path="/"
+    element={
+      <ProtectedRoute>
+        <Dashboard />
+      </ProtectedRoute>
+    }
+  />
+</Routes>
+```
+
+Now:
+
+| Token         | Valid? | Result            |
+| ------------- | ------ | ----------------- |
+| No token      | ❌      | Redirect → /login |
+| Expired token | ❌      | Deleted → /login  |
+| Valid token   | ✅      | Dashboard         |
+| New device    | ❌      | /login            |
+
+This is how real apps work.
+
+---
+
+# 6️⃣ Login page must link to Register
+
+Your instinct was correct.
+
+On `Login.jsx`:
+
+```jsx
+<p>Don’t have an account? <Link to="/register">Register</Link></p>
+```
+
+On `Register.jsx`:
+
+```jsx
+<p>Already have an account? <Link to="/login">Login</Link></p>
+```
+
+---
+
+# 7️⃣ After login → store token → set user
+
+When login succeeds:
+
+```js
+localStorage.setItem("token", data.token);
+setUser(data.user);
+navigate("/");
+```
+
+Do **not** redirect blindly.
+Let AuthContext control state.
+
+---
+
+## Brutal truth
+
+Your app was “auth-looking” but not actually authenticated.
+You had tokens but no system.
+
+Now you’re building a real one.
+
+If you skip AuthContext and `/auth/me`, your app will **always** be fragile, broken on refresh, and insecure.
+
+This is the line between toy projects and professional software.
